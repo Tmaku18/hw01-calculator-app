@@ -33,6 +33,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   String _currentInput = '0';
   final List<String> _tokens = [];
   bool _resultShown = false;
+  bool _waitingForOperand = false;
   String? _errorText;
 
   void _onDigitPressed(String digit) {
@@ -42,6 +43,13 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
         _tokens.clear();
         _currentInput = digit;
         _resultShown = false;
+        _waitingForOperand = false;
+        return;
+      }
+
+      if (_waitingForOperand) {
+        _currentInput = digit;
+        _waitingForOperand = false;
         return;
       }
 
@@ -60,6 +68,12 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
         _tokens.clear();
         _currentInput = '0.';
         _resultShown = false;
+        _waitingForOperand = false;
+        return;
+      }
+      if (_waitingForOperand) {
+        _currentInput = '0.';
+        _waitingForOperand = false;
         return;
       }
       if (_currentInput.contains('.')) {
@@ -77,6 +91,16 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
         _tokens.clear();
         _currentInput = '0';
         _resultShown = false;
+        _waitingForOperand = false;
+        return;
+      }
+
+      if (_waitingForOperand) {
+        if (_tokens.isNotEmpty && _isOperator(_tokens.last)) {
+          _tokens.removeLast();
+        }
+        _waitingForOperand = false;
+        _currentInput = _tokens.isNotEmpty ? _tokens.removeLast() : '0';
         return;
       }
 
@@ -108,26 +132,34 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
         _tokens.clear();
         _tokens.add(_currentInput);
         _resultShown = false;
-      } else if (_tokens.isEmpty || !_isOperator(_tokens.last)) {
+      } else if (_waitingForOperand) {
+        if (_tokens.isNotEmpty && _isOperator(_tokens.last)) {
+          _tokens[_tokens.length - 1] = operatorSymbol;
+        }
+        return;
+      } else {
         _tokens.add(_formatNumber(currentValue));
       }
 
-      if (_tokens.isNotEmpty && _isOperator(_tokens.last)) {
-        _tokens[_tokens.length - 1] = operatorSymbol;
-      } else {
-        _tokens.add(operatorSymbol);
-      }
-
+      _tokens.add(operatorSymbol);
       _currentInput = '0';
+      _waitingForOperand = true;
     });
   }
 
   void _onEqualsPressed() {
     if (_tokens.isEmpty) return;
-    final double? currentValue = double.tryParse(_currentInput);
-    if (currentValue == null || (_tokens.isNotEmpty && _isOperator(_tokens.last))) {
+    if (_waitingForOperand) {
       setState(() {
         _errorText = 'Incomplete expression';
+      });
+      return;
+    }
+
+    final double? currentValue = double.tryParse(_currentInput);
+    if (currentValue == null) {
+      setState(() {
+        _errorText = 'Invalid number';
       });
       return;
     }
@@ -140,6 +172,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
       _currentInput = _formatNumber(result);
       _tokens.clear();
       _resultShown = true;
+      _waitingForOperand = false;
       _errorText = null;
     });
   }
@@ -263,6 +296,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
       _currentInput = '0';
       _tokens.clear();
       _resultShown = false;
+      _waitingForOperand = false;
       _errorText = null;
     });
   }
