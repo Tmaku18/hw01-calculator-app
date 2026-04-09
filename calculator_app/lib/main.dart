@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 void main() {
@@ -28,26 +30,70 @@ class CalculatorScreen extends StatefulWidget {
 }
 
 class _CalculatorScreenState extends State<CalculatorScreen> {
-  String _display = '0';
-  double? _leftValue;
-  String? _pendingOperator;
-  bool _startNewInput = true;
+  String _currentInput = '0';
+  final List<String> _tokens = [];
+  bool _resultShown = false;
   String? _errorText;
 
   void _onDigitPressed(String digit) {
     setState(() {
       _errorText = null;
-      if (_startNewInput || _display == '0') {
-        _display = digit;
-        _startNewInput = false;
+      if (_resultShown) {
+        _tokens.clear();
+        _currentInput = digit;
+        _resultShown = false;
         return;
       }
-      _display += digit;
+
+      if (_currentInput == '0') {
+        _currentInput = digit;
+        return;
+      }
+      _currentInput += digit;
     });
   }
 
+  void _onDecimalPressed() {
+    setState(() {
+      _errorText = null;
+      if (_resultShown) {
+        _tokens.clear();
+        _currentInput = '0.';
+        _resultShown = false;
+        return;
+      }
+      if (_currentInput.contains('.')) {
+        _errorText = 'Only one decimal point per number';
+        return;
+      }
+      _currentInput += '.';
+    });
+  }
+
+  void _onBackspacePressed() {
+    setState(() {
+      _errorText = null;
+      if (_resultShown) {
+        _tokens.clear();
+        _currentInput = '0';
+        _resultShown = false;
+        return;
+      }
+
+      if (_currentInput.length <= 1) {
+        _currentInput = '0';
+      } else {
+        _currentInput = _currentInput.substring(0, _currentInput.length - 1);
+      }
+    });
+  }
+
+  bool _isOperator(String value) {
+    return value == '+' || value == '-' || value == 'x' || value == '/' || value == '^';
+  }
+
   void _onOperatorPressed(String operatorSymbol) {
-    final double? currentValue = double.tryParse(_display);
+    final double? currentValue = double.tryParse(_currentInput);
     if (currentValue == null) {
       setState(() {
         _errorText = 'Invalid number';
@@ -58,45 +104,80 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     setState(() {
       _errorText = null;
 
-      if (_leftValue != null && _pendingOperator != null && !_startNewInput) {
-        final double? result = _calculate(_leftValue!, currentValue, _pendingOperator!);
-        if (result == null) return;
-        _leftValue = result;
-        _display = _formatNumber(result);
-      } else {
-        _leftValue = currentValue;
+      if (_resultShown) {
+        _tokens.clear();
+        _tokens.add(_currentInput);
+        _resultShown = false;
+      } else if (_tokens.isEmpty || !_isOperator(_tokens.last)) {
+        _tokens.add(_formatNumber(currentValue));
       }
 
-      _pendingOperator = operatorSymbol;
-      _startNewInput = true;
+      if (_tokens.isNotEmpty && _isOperator(_tokens.last)) {
+        _tokens[_tokens.length - 1] = operatorSymbol;
+      } else {
+        _tokens.add(operatorSymbol);
+      }
+
+      _currentInput = '0';
     });
   }
 
   void _onEqualsPressed() {
-    if (_pendingOperator == null || _leftValue == null) return;
-
-    final double? currentValue = double.tryParse(_display);
-    if (currentValue == null) {
+    if (_tokens.isEmpty) return;
+    final double? currentValue = double.tryParse(_currentInput);
+    if (currentValue == null || (_tokens.isNotEmpty && _isOperator(_tokens.last))) {
       setState(() {
-        _errorText = 'Invalid number';
+        _errorText = 'Incomplete expression';
       });
       return;
     }
 
-    final double? result = _calculate(_leftValue!, currentValue, _pendingOperator!);
+    final List<String> expression = [..._tokens, _formatNumber(currentValue)];
+    final double? result = _evaluateExpression(expression);
     if (result == null) return;
 
     setState(() {
-      _display = _formatNumber(result);
-      _leftValue = null;
-      _pendingOperator = null;
-      _startNewInput = true;
+      _currentInput = _formatNumber(result);
+      _tokens.clear();
+      _resultShown = true;
       _errorText = null;
     });
   }
 
-  double? _calculate(double left, double right, String operatorSymbol) {
+  void _onPercentPressed() {
+    final double? value = double.tryParse(_currentInput);
+    if (value == null) {
+      setState(() => _errorText = 'Invalid number');
+      return;
+    }
+    setState(() {
+      _currentInput = _formatNumber(value / 100);
+      _errorText = null;
+      _resultShown = false;
+    });
+  }
+
+  void _onSqrtPressed() {
+    final double? value = double.tryParse(_currentInput);
+    if (value == null) {
+      setState(() => _errorText = 'Invalid number');
+      return;
+    }
+    if (value < 0) {
+      setState(() => _errorText = 'Cannot square root a negative number');
+      return;
+    }
+    setState(() {
+      _currentInput = _formatNumber(math.sqrt(value));
+      _errorText = null;
+      _resultShown = false;
+    });
+  }
+
+  double? _applyBinary(double left, double right, String operatorSymbol) {
     switch (operatorSymbol) {
+      case '^':
+        return math.pow(left, right).toDouble();
       case '+':
         return left + right;
       case '-':
@@ -112,19 +193,76 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
         }
         return left / right;
       default:
-        setState(() {
-          _errorText = 'Unknown operator';
-        });
         return null;
     }
   }
 
+  double? _evaluateExpression(List<String> expressionTokens) {
+    final List<dynamic> working = [];
+
+    for (final String token in expressionTokens) {
+      if (_isOperator(token)) {
+        working.add(token);
+        continue;
+      }
+      final double? parsed = double.tryParse(token);
+      if (parsed == null) {
+        setState(() => _errorText = 'Invalid expression token');
+        return null;
+      }
+      working.add(parsed);
+    }
+
+    for (final String op in <String>['^', 'x', '/', '+', '-']) {
+      int index = 0;
+      while (index < working.length) {
+        if (working[index] != op) {
+          index++;
+          continue;
+        }
+        if (index == 0 || index >= working.length - 1) {
+          setState(() => _errorText = 'Malformed expression');
+          return null;
+        }
+
+        final dynamic left = working[index - 1];
+        final dynamic right = working[index + 1];
+        if (left is! double || right is! double) {
+          setState(() => _errorText = 'Malformed expression');
+          return null;
+        }
+
+        final double? result = _applyBinary(left, right, op);
+        if (result == null) {
+          if (_errorText == null) {
+            setState(() => _errorText = 'Evaluation failed');
+          }
+          return null;
+        }
+
+        working
+          ..removeAt(index + 1)
+          ..removeAt(index)
+          ..removeAt(index - 1)
+          ..insert(index - 1, result);
+
+        index = 0;
+      }
+    }
+
+    if (working.length != 1 || working.first is! double) {
+      setState(() => _errorText = 'Could not evaluate expression');
+      return null;
+    }
+
+    return working.first as double;
+  }
+
   void _onClearPressed() {
     setState(() {
-      _display = '0';
-      _leftValue = null;
-      _pendingOperator = null;
-      _startNewInput = true;
+      _currentInput = '0';
+      _tokens.clear();
+      _resultShown = false;
       _errorText = null;
     });
   }
@@ -133,11 +271,16 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     if (value == value.truncateToDouble()) {
       return value.toInt().toString();
     }
-    return value.toString();
+    final String formatted = value.toStringAsFixed(10);
+    return formatted
+        .replaceFirst(RegExp(r'0+$'), '')
+        .replaceFirst(RegExp(r'\.$'), '');
   }
 
   @override
   Widget build(BuildContext context) {
+    final String expressionText = [..._tokens, _currentInput].join(' ');
+
     return Scaffold(
       appBar: AppBar(title: const Text('Calculator - Assignment 01')),
       body: SafeArea(
@@ -155,9 +298,17 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Text(
-                    _display,
+                    _currentInput,
                     style: Theme.of(context).textTheme.displaySmall,
                   ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  expressionText,
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
               ),
               const SizedBox(height: 8),
@@ -174,9 +325,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                     Expanded(
                       child: Row(
                         children: [
-                          _buildButton('7', onTap: () => _onDigitPressed('7')),
-                          _buildButton('8', onTap: () => _onDigitPressed('8')),
-                          _buildButton('9', onTap: () => _onDigitPressed('9')),
+                          _buildButton('sqrt', onTap: _onSqrtPressed, filled: false),
+                          _buildButton('%', onTap: _onPercentPressed, filled: false),
+                          _buildButton('DEL', onTap: _onBackspacePressed, filled: false),
+                          _buildButton('C', onTap: _onClearPressed, filled: false),
                           _buildButton('/', onTap: () => _onOperatorPressed('/')),
                         ],
                       ),
@@ -188,6 +340,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                           _buildButton('5', onTap: () => _onDigitPressed('5')),
                           _buildButton('6', onTap: () => _onDigitPressed('6')),
                           _buildButton('x', onTap: () => _onOperatorPressed('x')),
+                          _buildButton('^', onTap: () => _onOperatorPressed('^')),
                         ],
                       ),
                     ),
@@ -198,13 +351,14 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                           _buildButton('2', onTap: () => _onDigitPressed('2')),
                           _buildButton('3', onTap: () => _onDigitPressed('3')),
                           _buildButton('-', onTap: () => _onOperatorPressed('-')),
+                          _buildButton('.', onTap: _onDecimalPressed),
                         ],
                       ),
                     ),
                     Expanded(
                       child: Row(
                         children: [
-                          _buildButton('C', onTap: _onClearPressed, filled: false),
+                          _buildButton('00', onTap: () => _onDigitPressed('00')),
                           _buildButton('0', onTap: () => _onDigitPressed('0')),
                           _buildButton('=', onTap: _onEqualsPressed),
                           _buildButton('+', onTap: () => _onOperatorPressed('+')),
