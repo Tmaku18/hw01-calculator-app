@@ -353,7 +353,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                 ),
               const SizedBox(height: 8),
               Expanded(
-                flex: 2,
+                flex: 3,
                 child: Column(
                   children: [
                     Expanded(
@@ -361,8 +361,18 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                         children: [
                           _buildButton('sqrt', onTap: _onSqrtPressed, filled: false),
                           _buildButton('%', onTap: _onPercentPressed, filled: false),
+                          _buildButton('^', onTap: () => _onOperatorPressed('^'), filled: false),
                           _buildButton('DEL', onTap: _onBackspacePressed, filled: false),
                           _buildButton('C', onTap: _onClearPressed, filled: false),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          _buildButton('7', onTap: () => _onDigitPressed('7')),
+                          _buildButton('8', onTap: () => _onDigitPressed('8')),
+                          _buildButton('9', onTap: () => _onDigitPressed('9')),
                           _buildButton('/', onTap: () => _onOperatorPressed('/')),
                         ],
                       ),
@@ -374,7 +384,6 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                           _buildButton('5', onTap: () => _onDigitPressed('5')),
                           _buildButton('6', onTap: () => _onDigitPressed('6')),
                           _buildButton('x', onTap: () => _onOperatorPressed('x')),
-                          _buildButton('^', onTap: () => _onOperatorPressed('^')),
                         ],
                       ),
                     ),
@@ -385,14 +394,13 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                           _buildButton('2', onTap: () => _onDigitPressed('2')),
                           _buildButton('3', onTap: () => _onDigitPressed('3')),
                           _buildButton('-', onTap: () => _onOperatorPressed('-')),
-                          _buildButton('.', onTap: _onDecimalPressed),
                         ],
                       ),
                     ),
                     Expanded(
                       child: Row(
                         children: [
-                          _buildButton('00', onTap: () => _onDigitPressed('00')),
+                          _buildButton('.', onTap: _onDecimalPressed),
                           _buildButton('0', onTap: () => _onDigitPressed('0')),
                           _buildButton('=', onTap: _onEqualsPressed),
                           _buildButton('+', onTap: () => _onOperatorPressed('+')),
