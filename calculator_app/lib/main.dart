@@ -1,121 +1,243 @@
 import 'package:flutter/material.dart';
 
 void main() {
-  runApp(const MyApp());
+  runApp(const CalculatorApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class CalculatorApp extends StatelessWidget {
+  const CalculatorApp({super.key});
 
-  // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
+      title: 'Assignment 01 Calculator',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
       ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      home: const CalculatorScreen(),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
+class CalculatorScreen extends StatefulWidget {
+  const CalculatorScreen({super.key});
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<CalculatorScreen> createState() => _CalculatorScreenState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _CalculatorScreenState extends State<CalculatorScreen> {
+  String _display = '0';
+  double? _leftValue;
+  String? _pendingOperator;
+  bool _startNewInput = true;
+  String? _errorText;
 
-  void _incrementCounter() {
+  void _onDigitPressed(String digit) {
     setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
+      _errorText = null;
+      if (_startNewInput || _display == '0') {
+        _display = digit;
+        _startNewInput = false;
+        return;
+      }
+      _display += digit;
     });
+  }
+
+  void _onOperatorPressed(String operatorSymbol) {
+    final double? currentValue = double.tryParse(_display);
+    if (currentValue == null) {
+      setState(() {
+        _errorText = 'Invalid number';
+      });
+      return;
+    }
+
+    setState(() {
+      _errorText = null;
+
+      if (_leftValue != null && _pendingOperator != null && !_startNewInput) {
+        final double? result = _calculate(_leftValue!, currentValue, _pendingOperator!);
+        if (result == null) return;
+        _leftValue = result;
+        _display = _formatNumber(result);
+      } else {
+        _leftValue = currentValue;
+      }
+
+      _pendingOperator = operatorSymbol;
+      _startNewInput = true;
+    });
+  }
+
+  void _onEqualsPressed() {
+    if (_pendingOperator == null || _leftValue == null) return;
+
+    final double? currentValue = double.tryParse(_display);
+    if (currentValue == null) {
+      setState(() {
+        _errorText = 'Invalid number';
+      });
+      return;
+    }
+
+    final double? result = _calculate(_leftValue!, currentValue, _pendingOperator!);
+    if (result == null) return;
+
+    setState(() {
+      _display = _formatNumber(result);
+      _leftValue = null;
+      _pendingOperator = null;
+      _startNewInput = true;
+      _errorText = null;
+    });
+  }
+
+  double? _calculate(double left, double right, String operatorSymbol) {
+    switch (operatorSymbol) {
+      case '+':
+        return left + right;
+      case '-':
+        return left - right;
+      case 'x':
+        return left * right;
+      case '/':
+        if (right == 0) {
+          setState(() {
+            _errorText = 'Cannot divide by zero';
+          });
+          return null;
+        }
+        return left / right;
+      default:
+        setState(() {
+          _errorText = 'Unknown operator';
+        });
+        return null;
+    }
+  }
+
+  void _onClearPressed() {
+    setState(() {
+      _display = '0';
+      _leftValue = null;
+      _pendingOperator = null;
+      _startNewInput = true;
+      _errorText = null;
+    });
+  }
+
+  String _formatNumber(double value) {
+    if (value == value.truncateToDouble()) {
+      return value.toInt().toString();
+    }
+    return value.toString();
   }
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
     return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-          ],
+      appBar: AppBar(title: const Text('Calculator - Assignment 01')),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              Expanded(
+                child: Container(
+                  width: double.infinity,
+                  alignment: Alignment.bottomRight,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text(
+                    _display,
+                    style: Theme.of(context).textTheme.displaySmall,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (_errorText != null)
+                Text(
+                  _errorText!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              const SizedBox(height: 8),
+              Expanded(
+                flex: 2,
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          _buildButton('7', onTap: () => _onDigitPressed('7')),
+                          _buildButton('8', onTap: () => _onDigitPressed('8')),
+                          _buildButton('9', onTap: () => _onDigitPressed('9')),
+                          _buildButton('/', onTap: () => _onOperatorPressed('/')),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          _buildButton('4', onTap: () => _onDigitPressed('4')),
+                          _buildButton('5', onTap: () => _onDigitPressed('5')),
+                          _buildButton('6', onTap: () => _onDigitPressed('6')),
+                          _buildButton('x', onTap: () => _onOperatorPressed('x')),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          _buildButton('1', onTap: () => _onDigitPressed('1')),
+                          _buildButton('2', onTap: () => _onDigitPressed('2')),
+                          _buildButton('3', onTap: () => _onDigitPressed('3')),
+                          _buildButton('-', onTap: () => _onOperatorPressed('-')),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          _buildButton('C', onTap: _onClearPressed, filled: false),
+                          _buildButton('0', onTap: () => _onDigitPressed('0')),
+                          _buildButton('=', onTap: _onEqualsPressed),
+                          _buildButton('+', onTap: () => _onOperatorPressed('+')),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
+    );
+  }
+
+  Widget _buildButton(
+    String label, {
+    required VoidCallback onTap,
+    bool filled = true,
+  }) {
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: ElevatedButton(
+          onPressed: onTap,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: filled ? null : Theme.of(context).colorScheme.surfaceContainerHighest,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            textStyle: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
+          ),
+          child: Text(label),
+        ),
       ),
     );
   }
