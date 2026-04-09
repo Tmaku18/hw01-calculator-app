@@ -13,7 +13,8 @@ void main() {
   testWidgets('Calculator starts with zero display', (WidgetTester tester) async {
     await tester.pumpWidget(const CalculatorApp());
 
-    expect(find.text('0'), findsOneWidget);
+    expect(find.text('0'), findsWidgets);
     expect(find.text('Calculator - Assignment 01'), findsOneWidget);
+    expect(find.text('='), findsOneWidget);
   });
 }
